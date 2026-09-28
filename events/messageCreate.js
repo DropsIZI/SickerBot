@@ -1,4 +1,5 @@
 const { addXP, isOnCooldown, setCooldown, getLevelUpMessage, loadConfig } = require('../utils/levelManager');
+const { aplicarRoles } = require('../utils/levelRoles');
 const tarot = require('../utils/tarotLectura');
 const zodiaco = require('../utils/zodiaco');
 const zodiacoRender = require('../utils/zodiacoRender');
@@ -96,14 +97,19 @@ module.exports = {
       console.error('[levelUp send]', err);
     }
 
-    // Asignar rol si está configurado para este nivel
-    if (config.levelRoles?.[result.level]) {
-      try {
-        const role = await message.guild.roles.fetch(config.levelRoles[result.level]).catch(() => null);
-        if (role) await message.member.roles.add(role).catch(console.error);
-      } catch (err) {
-        console.error('[levelRole]', err);
+    // Se dan todos los rangos que le corresponden por su nivel, no solo el del
+    // nivel recien alcanzado: asi quien se salte un tramo o quien ya estuviera
+    // por encima cuando se configuro el rango tambien los recibe
+    try {
+      const { anadidos, problemas } = await aplicarRoles(message.member, result.level, config);
+      if (anadidos.length) {
+        console.log(`[levelRole] ${message.author.tag} -> ${anadidos.join(', ')}`);
       }
+      // Se avisa en consola en vez de callarlo: casi siempre es que el rol del
+      // bot esta por debajo del rango y sin el aviso no hay forma de saberlo
+      for (const p of problemas) console.warn(`[levelRole] no pude dar un rango a ${message.author.tag}: ${p}`);
+    } catch (err) {
+      console.error('[levelRole]', err);
     }
   },
 };

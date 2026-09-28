@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags} = require('discord.js');
 const { loadConfig, saveConfig } = require('../utils/levelManager');
+const { motivoSiNoPuede } = require('../utils/levelRoles');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -22,16 +23,27 @@ module.exports = {
 
     if (rol) {
       config.levelRoles[nivel] = rol.id;
-      saveConfig(config);
+      await saveConfig(config);
+
+      // Se avisa aqui si el bot no va a poder darlo: antes se confirmaba igual
+      // y el fallo solo aparecia en la consola cuando alguien subia de nivel
+      const motivo = motivoSiNoPuede(interaction.guild, rol);
       await interaction.reply({
-        content: `✅ Al llegar al **nivel ${nivel}** se asignará el rol **${rol.name}** automáticamente.`,
+        content: motivo
+          ? `⚠️ Guardado: **nivel ${nivel}** → **${rol.name}**.\n` +
+            `Pero **no voy a poder darlo**, porque ${motivo}.\n` +
+            'Arréglalo y luego usa `/sync-level-roles` para repartirlo.'
+          : `✅ Al llegar al **nivel ${nivel}** se asignará el rol **${rol.name}** automáticamente.\n` +
+            'Quien ya esté en ese nivel o por encima lo recibirá al escribir, ' +
+            'o ya mismo si usas `/sync-level-roles`.',
         flags: MessageFlags.Ephemeral,
       });
     } else {
       delete config.levelRoles[nivel];
-      saveConfig(config);
+      await saveConfig(config);
       await interaction.reply({
-        content: `✅ Se quitó el rol configurado para el **nivel ${nivel}**.`,
+        content: `✅ Se quitó el rol configurado para el **nivel ${nivel}**.\n` +
+          'A quien ya lo tenga no se le retira; quítalo a mano si hace falta.',
         flags: MessageFlags.Ephemeral,
       });
     }
