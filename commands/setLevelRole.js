@@ -33,9 +33,9 @@ module.exports = {
           ? `⚠️ Guardado: **nivel ${nivel}** → **${rol.name}**.\n` +
             `Pero **no voy a poder darlo**, porque ${motivo}.\n` +
             'Arréglalo y luego usa `/sync-level-roles` para repartirlo.'
-          : `✅ Al llegar al **nivel ${nivel}** se asignará el rol **${rol.name}** automáticamente.\n` +
-            'Quien ya esté en ese nivel o por encima lo recibirá al escribir, ' +
-            'o ya mismo si usas `/sync-level-roles`.',
+          : `✅ Al llegar al **nivel ${nivel}** se asignará el rol **${rol.name}**, ` +
+            'retirando el rango anterior: solo se lleva uno puesto a la vez.\n' +
+            'Quien ya esté en ese nivel lo recibirá al escribir, o ya mismo con `/sync-level-roles`.',
         flags: MessageFlags.Ephemeral,
       });
     } else {

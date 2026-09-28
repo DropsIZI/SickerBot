@@ -97,13 +97,18 @@ module.exports = {
       console.error('[levelUp send]', err);
     }
 
-    // Se dan todos los rangos que le corresponden por su nivel, no solo el del
-    // nivel recien alcanzado: asi quien se salte un tramo o quien ya estuviera
-    // por encima cuando se configuro el rango tambien los recibe
+    // Escalafon: se deja puesto solo el rango mas alto que le corresponda por
+    // su nivel y se retira el anterior. Se calcula sobre el nivel actual, no
+    // sobre el salto, asi que tambien pone al dia a quien ya estuviera por
+    // encima cuando se configuraron los rangos.
     try {
-      const { anadidos, problemas } = await aplicarRoles(message.member, result.level, config);
-      if (anadidos.length) {
-        console.log(`[levelRole] ${message.author.tag} -> ${anadidos.join(', ')}`);
+      const { anadidos, quitados, problemas } = await aplicarRoles(message.member, result.level, config);
+      if (anadidos.length || quitados.length) {
+        const parte = [
+          anadidos.length ? `+${anadidos.join(', ')}` : null,
+          quitados.length ? `-${quitados.join(', ')}` : null,
+        ].filter(Boolean).join('  ');
+        console.log(`[levelRole] ${message.author.tag} (nivel ${result.level}) ${parte}`);
       }
       // Se avisa en consola en vez de callarlo: casi siempre es que el rol del
       // bot esta por debajo del rango y sin el aviso no hay forma de saberlo

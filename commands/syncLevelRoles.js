@@ -55,24 +55,38 @@ module.exports = {
 
       revisados++;
 
+      // Escalafon: solo le toca el rango mas alto alcanzado
       const ganados = rolesGanados(config, nivel);
-      const faltan = ganados.filter(r => !member.roles.cache.has(r.roleId));
-      if (!faltan.length) continue;
+      const leToca = ganados[ganados.length - 1];
+      const sobran = Object.values(config.levelRoles)
+        .filter(id => id !== leToca.roleId && member.roles.cache.has(id));
+      const leFalta = !member.roles.cache.has(leToca.roleId);
+
+      if (!leFalta && !sobran.length) continue;
 
       if (simular) {
         actualizados++;
         if (cambios.length < 15) {
-          cambios.push(`${member.user.username} (nivel ${nivel}): ${faltan.length} rango(s)`);
+          const rol = interaction.guild.roles.cache.get(leToca.roleId);
+          cambios.push(
+            `${member.user.username} (nivel ${nivel}): ` +
+            (leFalta ? `le falta **${rol?.name || leToca.roleId}**` : 'rango correcto') +
+            (sobran.length ? ` · sobran ${sobran.length}` : '')
+          );
         }
         continue;
       }
 
       const r = await aplicarRoles(member, nivel, config);
       r.problemas.forEach(p => problemas.add(p));
-      if (r.anadidos.length) {
+      if (r.anadidos.length || r.quitados.length) {
         actualizados++;
         if (cambios.length < 15) {
-          cambios.push(`${member.user.username} (nivel ${nivel}): ${r.anadidos.join(', ')}`);
+          const detalle = [
+            r.anadidos.length ? `+${r.anadidos.join(', ')}` : null,
+            r.quitados.length ? `−${r.quitados.join(', ')}` : null,
+          ].filter(Boolean).join(' · ');
+          cambios.push(`${member.user.username} (nivel ${nivel}): ${detalle}`);
         }
       }
     }

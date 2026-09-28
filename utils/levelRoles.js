@@ -33,11 +33,12 @@ function motivoSiNoPuede(guild, role) {
   return null;
 }
 
-// Deja al miembro con los rangos que le tocan por su nivel.
+// Deja al miembro con el rango que le toca por su nivel.
 //
-// modo 'acumular'  : conserva los rangos anteriores (por defecto, no quita nada)
-// modo 'reemplazar': deja solo el rango mas alto y retira los de abajo
-async function aplicarRoles(member, nivel, config, modo = 'acumular') {
+// modo 'reemplazar' (por defecto): escalafon. Solo se lleva un rango a la vez,
+//   el mas alto alcanzado, y al subir se retira el anterior.
+// modo 'acumular': conserva tambien los rangos de abajo y no quita nada.
+async function aplicarRoles(member, nivel, config, modo = 'reemplazar') {
   const ganados = rolesGanados(config, nivel);
   const resultado = { anadidos: [], quitados: [], problemas: [] };
   if (!ganados.length) return resultado;
@@ -71,10 +72,15 @@ async function aplicarRoles(member, nivel, config, modo = 'acumular') {
     }
   }
 
-  // En modo reemplazar se retiran los rangos inferiores que ya no tocan. Solo
-  // se tocan roles que esten configurados como rango: nunca otros del miembro.
+  // En modo escalafon se retira cualquier otro rango, no solo los de abajo:
+  // la idea es que solo se lleve uno puesto. Se recorren todos los rangos
+  // configurados —no unicamente los ganados— para corregir tambien el caso de
+  // quien tenga uno por encima de su nivel. Nunca se toca un rol que no este
+  // configurado como rango, asi que el resto de roles del miembro no corren
+  // ningun riesgo.
   if (modo === 'reemplazar') {
-    for (const { roleId } of ganados) {
+    const todosLosRangos = Object.values(config?.levelRoles || {});
+    for (const roleId of todosLosRangos) {
       if (idsATener.has(roleId) || !member.roles.cache.has(roleId)) continue;
 
       const role = await member.guild.roles.fetch(roleId).catch(() => null);
