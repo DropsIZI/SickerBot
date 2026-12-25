@@ -3,9 +3,27 @@ const path = require('node:path');
 const { promisify } = require('node:util');
 const execFile = promisify(require('node:child_process').execFile);
 
-const URL_MASTER = 'https://api.github.com/repos/DropsIZI/SickerBot/commits/master';
+const REPO = 'https://api.github.com/repos/DropsIZI/SickerBot';
 const SHA = /^[0-9a-f]{40}$/;
 const corta = id => id.slice(0, 8);
+
+async function consultarMaster(actual) {
+  const opciones = { cache: 'no-store', signal: AbortSignal.timeout(5000) };
+  const respuesta = await fetch(`${REPO}/commits/master`, {
+    ...opciones, headers: { Accept: 'application/vnd.github.sha' },
+  });
+  if (!respuesta.ok) throw new Error();
+  const remoto = (await respuesta.text()).trim();
+  if (!SHA.test(remoto)) throw new Error();
+  if (remoto === actual) return remoto;
+
+  // Justo después de un push, la respuesta anterior puede seguir en caché.
+  const referencia = await fetch(`${REPO}/git/ref/heads/master`, opciones);
+  if (!referencia.ok) throw new Error();
+  const confirmado = (await referencia.json()).object?.sha;
+  if (!SHA.test(confirmado)) throw new Error();
+  return confirmado;
+}
 
 async function informarVersion(raiz = path.resolve(__dirname, '..')) {
   try {
@@ -48,13 +66,7 @@ async function informarVersion(raiz = path.resolve(__dirname, '..')) {
 
   // origin/master puede estar desactualizado cuando git pull no llegó a ejecutarse.
   try {
-    const respuesta = await fetch(URL_MASTER, {
-      headers: { Accept: 'application/vnd.github.sha' },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!respuesta.ok) throw new Error();
-    const remoto = (await respuesta.text()).trim();
-    if (!SHA.test(remoto)) throw new Error();
+    const remoto = await consultarMaster(actual);
     if (actual !== remoto) {
       console.warn(`[version] ⚠️ No coincide con GitHub master (${corta(remoto)}). Revisa la rama y la salida de git pull.`);
     } else if (cambiosLocales) {

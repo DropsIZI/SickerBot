@@ -44,12 +44,17 @@ test('distingue primer arranque, reinicio y cambio de versión', async t => {
 
 test('avisa si falta .git, si GitHub no coincide o si no se puede consultar', async t => {
   const { git, commit, comprobar } = await entorno(t);
-  const remoto = t.mock.method(globalThis, 'fetch', async () => new Response('a'.repeat(40)));
+  const sha = 'a'.repeat(40);
+  const remoto = t.mock.method(globalThis, 'fetch', async url => url.includes('/git/ref/')
+    ? Response.json({ object: { sha } }) : new Response(sha));
   assert.match(await comprobar(), /No se encontró \.git/);
   assert.equal(remoto.mock.callCount(), 0);
   git('init', '-q', '-b', 'master');
-  commit();
+  const actual = commit();
   assert.match(await comprobar(), /No coincide.*aaaaaaaa/);
+  remoto.mock.mockImplementation(async url => url.includes('/git/ref/')
+    ? Response.json({ object: { sha: actual } }) : new Response(sha));
+  assert.match(await comprobar(), /✅ Al día/);
   remoto.mock.mockImplementation(async () => new Response(null, { status: 403 }));
   assert.match(await comprobar(), /No se pudo confirmar/);
 });
