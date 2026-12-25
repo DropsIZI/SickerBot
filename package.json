@@ -8,12 +8,12 @@
     "deploy": "node deploy-commands.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20.19.0"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.99",
     "discord.js": "^14.25.1",
     "dotenv": "^16.4.5",
-    "mongodb": "^7.5.0"
+    "mongodb": "^7.10.1"
   }
 }
