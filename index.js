@@ -3,6 +3,11 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
 
+// La comprobación de GitHub corre en paralelo al inicio de Discord.
+require('./utils/version').informarVersion().catch(() => {
+  console.warn('[version] No se pudo comprobar la versión. El bot sigue arrancando.');
+});
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
