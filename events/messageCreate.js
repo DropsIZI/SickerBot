@@ -69,6 +69,8 @@ module.exports = {
   name: 'messageCreate',
   async execute(message, client) {
     if (message.author.bot || !message.guild) return;
+    const comunidad = require('../utils/storage').getComunidad(message.guild.id);
+    if (comunidad && message.channel.parentId === comunidad.privada) return;
 
     // Va antes del cooldown de XP: si no, quien acabara de escribir no podria
     // usar estos comandos hasta que se le pasara el enfriamiento de niveles

@@ -17,6 +17,9 @@ module.exports = {
   async execute(interaction) {
     const nivel = interaction.options.getInteger('nivel');
     const rol = interaction.options.getRole('rol');
+    if (rol && rol.id === require('../utils/storage').getComunidad(interaction.guildId)?.rol) {
+      return interaction.reply({ content: 'El rol del equipo de tickets no se puede asignar por nivel.', flags: MessageFlags.Ephemeral });
+    }
 
     const config = loadConfig();
     if (!config.levelRoles) config.levelRoles = {};

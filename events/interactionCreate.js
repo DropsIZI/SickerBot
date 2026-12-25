@@ -3,6 +3,17 @@ const { MessageFlags } = require('discord.js');
 module.exports = {
   name: 'interactionCreate',
   async execute(interaction, client) {
+    if (interaction.customId?.startsWith('sick:')) {
+      try {
+        return await require('../utils/tickets').interactuar(interaction);
+      } catch (err) {
+        // Los errores REST pueden incluir el contenido del formulario.
+        console.warn('[tickets] No se pudo completar la operación', err.code || err.name);
+        const content = 'No pude completar la solicitud. Avisa a administración sin compartir tus respuestas.';
+        if (interaction.deferred || interaction.replied) return interaction.editReply({ content, components: [] }).catch(() => {});
+        return interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
+      }
+    }
     // Coliseo del Abismo: botones e inscripcion
     if (interaction.customId?.startsWith('coliseo:')) {
       const coliseo = require('../utils/coliseoHandlers');

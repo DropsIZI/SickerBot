@@ -1,6 +1,7 @@
 node_modules/
 .env
 .sickerbot-version
+data/comunidad.json
 
 # Instaladores y binarios grandes: GitHub rechaza lo que pase de 100 MB
 *.msi

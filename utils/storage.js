@@ -21,6 +21,8 @@ let cacheConfig = { ...CONFIG_POR_DEFECTO };
 let colLevels = null;
 let colConfig = null;
 let usandoMongo = false;
+let comunidad = {};
+const COMMUNITY_FILE = path.join(__dirname, '../data/comunidad.json');
 
 const leerJSON = (file, porDefecto) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
@@ -55,6 +57,7 @@ async function init() {
   const uri = process.env.MONGODB_URI;
 
   if (!uri) {
+    comunidad = leerJSON(COMMUNITY_FILE, {});
     cacheLevels = leerJSON(LEVELS_FILE, {});
     cacheConfig = { ...CONFIG_POR_DEFECTO, ...leerJSON(CONFIG_FILE, {}) };
     console.log('[storage] sin MONGODB_URI, usando data/*.json (no persiste en Render)');
@@ -74,6 +77,7 @@ async function init() {
     cacheConfig = { ...CONFIG_POR_DEFECTO, ...(cfg || {}) };
     delete cacheConfig._id;
 
+    comunidad = (await colConfig.findOne({ _id: 'sickon' }))?.ajustes || {};
     usandoMongo = true;
     console.log(`[storage] MongoDB conectado (${Object.keys(cacheLevels).length} usuarios cargados)`);
   } catch (err) {
@@ -112,4 +116,20 @@ function setConfig(data) {
     .catch(err => console.error('[storage] error guardando config:', err.message));
 }
 
-module.exports = { init, getLevels, getUserData, setUserData, getConfig, setConfig };
+// Por separado para que las escrituras de XP, memes y directos no pisen los
+// IDs de permisos. No crear una instalación vacía si se perdió la conexión.
+function getComunidad(guildId) {
+  return comunidad.guildId === guildId ? comunidad : null;
+}
+
+async function guardarComunidad(ajustes) {
+  if (process.env.MONGODB_URI && !usandoMongo) throw new Error('MongoDB no está disponible.');
+  if (usandoMongo) {
+    await colConfig.updateOne({ _id: 'sickon' }, { $set: { ajustes } }, { upsert: true });
+  } else {
+    await fs.promises.writeFile(COMMUNITY_FILE, JSON.stringify(ajustes, null, 2));
+  }
+  comunidad = structuredClone(ajustes);
+}
+
+module.exports = { init, getLevels, getUserData, setUserData, getConfig, setConfig, getComunidad, guardarComunidad };
