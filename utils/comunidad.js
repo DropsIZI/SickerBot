@@ -15,7 +15,7 @@ const nombres = {
 const grupos = [
   { key: 'directos', emoji: '📺', titulo: 'Ver a Sick en directo', rol: 'Rosquitas de primera fila', destinos: ['vivo', 'noticias', 'redes'] },
   { key: 'partidas', emoji: '🎮', titulo: 'Encontrar gente para jugar', rol: 'Rosquitas gamer', destinos: ['juegos', 'chat'] },
-  { key: 'taller', emoji: '🎨', titulo: 'Compartir mis creaciones', rol: 'Taller de Rosquitas', destinos: ['arte', 'poemas', 'fondos'] },
+  { key: 'taller', emoji: '🎨', titulo: 'Compartir mis creaciones', rol: 'Taller de Rosquitas', destinos: ['arte', 'poemas', 'fondos', 'clips', 'memes'] },
 ];
 const normal = s => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
 const canalPublico = (g, c) => c && !c.nsfw && [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(c.type)
@@ -120,10 +120,19 @@ function preguntas(cfg) {
 
 async function incorporar(g, cfg) {
   const previo = await g.fetchOnboarding();
-  const nuevas = preguntas(cfg);
-  const existentes = [...previo.prompts.values()];
-  const faltantes = nuevas.filter(n => !existentes.some(p => p.title === n.title));
-  if (!faltantes.length && previo.enabled) return 'Incorporación ya activa.';
+  // No reenviar preguntas existentes: Discord limita las previas y cada respuesta
+  // conserva sus propias asignaciones de canales y roles.
+  if (previo.enabled || previo.prompts.size || previo.defaultChannels.size) {
+    if (!previo.enabled) return 'Se conservó el borrador de incorporación. Actívalo desde Discord.';
+    const base = new Set(previo.defaultChannels.keys());
+    for (const id of [cfg.guia, cfg.panel]) {
+      if (!canalPublico(g, g.channels.cache.get(id))) throw new Error('El panel debe ser público.');
+      base.add(id);
+    }
+    const actual = base.size === previo.defaultChannels.size ? previo :
+      await g.editOnboarding({ defaultChannels: [...base], reason: motivo });
+    return resumenIncorporacion(actual, cfg);
+  }
   const ids = ['guia','reglas','puerta','noticias','vivo','intro','chat','roles','panel','memes','clips','juegos','comandos'];
   const base = new Set([...previo.defaultChannels.keys(), ...ids.map(k => cfg[k]).filter(Boolean)]);
   const canales = [...base].map(id => g.channels.cache.get(id)).filter(c => canalPublico(g, c));
@@ -131,10 +140,15 @@ async function incorporar(g, cfg) {
     return 'Discord necesita más canales públicos disponibles. La guía sigue activa.';
   }
   const resultado = await g.editOnboarding({
-    enabled: true, mode: previo.enabled ? previo.mode : GuildOnboardingMode.OnboardingDefault,
-    defaultChannels: canales, prompts: [...existentes, ...faltantes], reason: motivo,
+    enabled: true, mode: GuildOnboardingMode.OnboardingDefault,
+    defaultChannels: canales, prompts: preguntas(cfg), reason: motivo,
   });
-  return `Incorporación ${resultado.enabled ? 'activa' : 'pendiente'} · ${resultado.prompts.size} preguntas y ${resultado.defaultChannels.size} canales.`;
+  return resumenIncorporacion(resultado, cfg);
+}
+
+function resumenIncorporacion(datos, cfg) {
+  const lista = datos.enabled && [cfg.guia, cfg.panel].every(id => datos.defaultChannels.has(id));
+  return `Incorporación ${lista ? 'activa con guía y buzón' : 'pendiente de revisión'} · ${datos.prompts.size} preguntas y ${datos.defaultChannels.size} canales predeterminados.`;
 }
 
 async function intereses(i, cfg) {
@@ -150,8 +164,15 @@ async function intereses(i, cfg) {
     if (elegidos.includes(o) && !i.member.roles.cache.has(id)) await i.member.roles.add(id);
     if (!elegidos.includes(o) && i.member.roles.cache.has(id)) await i.member.roles.remove(id);
   }
+  const ruta = o => {
+    const visibles = o.destinos.map(k => i.guild.channels.cache.get(cfg[k]) ||
+      i.guild.channels.cache.find(c => normal(c.name) === nombres[k]))
+      .filter(c => c && !c.nsfw && c.isTextBased() && !c.isThread() && c.permissionsFor(i.member)?.has(P.ViewChannel));
+    return visibles.map(c => enlace(c.id)).join(' · ') || enlace(cfg.chat);
+  };
   return i.editReply(elegidos.length ? '🎀 Tus rincones para empezar\n' + elegidos.map(o =>
-    `${o.emoji} **${o.rol}** · ${destinos(cfg, o.destinos) || enlace(cfg.chat)}`).join('\n')
+    `${o.emoji} **${o.rol}** · ${ruta(o)}`).join('\n') +
+    '\nEn **Canales y roles** puedes cambiar tus avisos de directos y el acceso a juegos y autoroles.'
     : 'Quité tus roles de intereses. Puedes volver a elegirlos cuando quieras.');
 }
 
@@ -223,4 +244,4 @@ async function instalar(g, opciones = {}) {
   } finally { tareas.delete(g.id); }
 }
 
-module.exports = { instalar, intereses, preguntas, identificar, tarjeta, grupos, incorporar };
+module.exports = { instalar, intereses, preguntas, identificar, tarjeta, grupos, incorporar, resumenIncorporacion };

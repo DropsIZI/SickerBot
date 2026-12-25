@@ -8,6 +8,43 @@ storage.getComunidad = id => id === guild.id ? cfg : null;
 const tickets = require('../utils/tickets');
 const comunidad = require('../utils/comunidad');
 const canales = new Collection();
+
+test('incorporación conserva las cuatro preguntas y añade solo los dos paneles una vez', async () => {
+  const config = { ...cfg, guia: '401' };
+  const datos = { enabled: true, prompts: new Set([1,2,3,4]),
+    defaultChannels: new Collection('1234567'.split('').map(id => [id, {}])) };
+  const cache = new Collection([config.guia, config.panel].map(id => [id, {
+    type:ChannelType.GuildText, permissionsFor:()=>new PermissionsBitField([P.ViewChannel]),
+  }]));
+  let cambios = 0;
+  const g = { channels:{cache}, roles:{}, fetchOnboarding:async()=>datos,
+    editOnboarding:async opciones=>{
+      cambios++;
+      assert.deepEqual(Object.keys(opciones).sort(), ['defaultChannels','reason']);
+      assert.deepEqual(opciones.defaultChannels, [...'1234567',config.guia,config.panel]);
+      datos.defaultChannels = new Collection(opciones.defaultChannels.map(id=>[id,{}]));
+      return datos;
+    } };
+  assert.match(await comunidad.incorporar(g,config), /activa con guía y buzón · 4 preguntas y 9 canales/);
+  await comunidad.incorporar(g,config);
+  datos.enabled = false;
+  assert.match(await comunidad.incorporar(g,config), /borrador/);
+  assert.equal(cambios,1);
+});
+
+test('el menú solo sugiere canales a los que el miembro tiene acceso', async () => {
+  const config = {...cfg, guia:'410', mensajeGuia:'411', directos:'21', partidas:'22', taller:'23', chat:'32'};
+  const cache = new Collection(['21','22','23'].map(id=>[id,{id,editable:true,permissions:{bitfield:0n}}]));
+  const juegos = { id:'900', name:'🎮│gamer-zone', isTextBased:()=>true, isThread:()=>false,
+    permissionsFor:m=>m.permissions };
+  const i = {guild:{roles:{cache},channels:{cache:new Collection([[juegos.id,juegos]])}},
+    member:{roles:{cache:new Collection(),add:async id=>assert.equal(id,'22')},permissions:new PermissionsBitField()},
+    message:{id:config.mensajeGuia},channelId:config.guia,values:['partidas'],editReply:async t=>t};
+  assert.doesNotMatch(await comunidad.intereses(i,config), /<#900>/);
+  i.member.permissions.add(P.ViewChannel);
+  assert.match(await comunidad.intereses(i,config), /<#900>/);
+});
+
 function canal(id, permisos, topic = null) {
   const c = { id, guild, parentId:cfg.privada, topic, enviados:[], permissionOverwrites:{},
     async send(p) { this.enviados.push(p); },

@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits: P, MessageFlags } = require('discord.js');
-const { instalar } = require('../utils/comunidad');
+const { instalar, resumenIncorporacion } = require('../utils/comunidad');
 const { getComunidad, guardarComunidad } = require('../utils/storage');
 const { botonesPanel, seguro, estado } = require('../utils/tickets');
 
@@ -32,12 +32,16 @@ module.exports = {
       }
       const canales = i.guild.channels.cache;
       const abiertos = canales.filter(c => estado(c, cfg)?.cerrado === false).size;
-      const bien = [cfg.privada, cfg.cola].every(id => canales.has(id) && seguro(canales.get(id), cfg));
+      const bien = i.guild.roles.cache.has(cfg.rol) &&
+        [cfg.privada, cfg.cola].every(id => canales.has(id) && seguro(canales.get(id), cfg));
+      const incorporacion = await i.guild.fetchOnboarding().then(datos => resumenIncorporacion(datos, cfg))
+        .catch(() => 'No se pudo comprobar la incorporación.');
       return i.editReply([
         `**SickonCompany** · ${abiertos} abiertos`,
         `Guía <#${cfg.guia}> · Panel <#${cfg.panel}> · Bandeja <#${cfg.cola}>`,
         `Colaboraciones ${cfg.collab ? '🟢' : '⏸️'} · Postulaciones ${cfg.mod ? '🟢' : '⏸️'}`,
         `Equipo <@&${cfg.rol}> · ${bien ? '🔒 Bandeja privada' : '⚠️ Revisa los permisos'}`,
+        incorporacion,
       ].join('\n'));
     } catch (e) {
       console.error('[sickon]', e.code, e.message.slice(0, 380));
