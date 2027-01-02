@@ -16,10 +16,10 @@ const W = 1280, H = 720;
 // el avatar va dentro del agujero del donut y el texto en el hueco
 // que queda entre el donut y la chica.
 // Medido sobre el fondo buscando el mayor circulo inscrito en el agujero
-// (164px de radio sobre 1672px de ancho = 0.0981). Se queda justo por
+// (176px de radio sobre 1672px de ancho = 0.1055). Se queda justo por
 // debajo para no montarse sobre la masa del donut.
-const DONUT = { cx: 0.2389, cy: 0.5054, hueco: 0.0955 }; // hueco = radio, fracción del ancho
-const TEXTO = { cx: 0.540, maxAncho: 0.29 };          // maxAncho, fracción del ancho
+const DONUT = { cx: 0.2267, cy: 0.4825, hueco: 0.1040 }; // hueco = radio, fracción del ancho
+const TEXTO = { cx: 0.508, maxAncho: 0.22 };          // maxAncho, fracción del ancho
 
 // Reduce la fuente hasta que el texto quepa en el ancho disponible
 function ajustarFuente(ctx, texto, tamMax, maxAncho) {
@@ -36,12 +36,10 @@ async function generateWelcomeCard(member) {
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext('2d');
 
-  let hayFondo = true;
   try {
     const bg = await loadImage(BG_PATH);
     ctx.drawImage(bg, 0, 0, W, H);
   } catch {
-    hayFondo = false;
     const grad = ctx.createLinearGradient(0, 0, W, H);
     grad.addColorStop(0, '#FFE0EB');
     grad.addColorStop(0.5, '#FFC8DD');
@@ -81,11 +79,15 @@ async function generateWelcomeCard(member) {
   const maxAncho = W * TEXTO.maxAncho;
   ctx.textAlign = 'center';
 
-  // Si falta el fondo, el degradado no trae los títulos: se dibujan aquí
-  if (!hayFondo) {
-    ctx.font = 'bold 34px Roboto';
-    ctx.fillStyle = '#C2556E';
-    ctx.fillText('¡Bienvenid@ a Sick Community!', textCX, H * 0.36);
+  // El fondo no trae el título: se dibuja aquí con borde blanco de pegatina
+  for (const [texto, color, y] of [['Bienvenida', '#FF5C9A', 0.36], ['Rosquita', '#6B3A2E', 0.46]]) {
+    ajustarFuente(ctx, texto, 64, maxAncho);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.strokeText(texto, textCX, H * y);
+    ctx.fillStyle = color;
+    ctx.fillText(texto, textCX, H * y);
   }
 
   // Nombre del usuario, en el hueco bajo "Bienvenida Rosquita"
